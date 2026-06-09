@@ -4,6 +4,7 @@ from uuid import uuid4
 
 from rag_from_scratch.chunking.interface import ChunkingStrategy
 from rag_from_scratch.embedding.interface import EmbeddingModel
+from rag_from_scratch.generation.generator import Generator
 from rag_from_scratch.retrieval.retriever import BasicRetriever
 from rag_from_scratch.vectorstore.interface import VectorStore
 
@@ -14,11 +15,13 @@ class RAG:
         chunker: ChunkingStrategy,
         embedder: EmbeddingModel,
         store: VectorStore,
+        generator: Generator | None = None,
         top_k: int = 5,
     ) -> None:
         self.chunker = chunker
         self.embedder = embedder
         self.store = store
+        self.generator = generator
         self.top_k = top_k
         self._retriever = BasicRetriever(embedder=embedder, store=store)
 
@@ -42,3 +45,9 @@ class RAG:
 
     def retrieve(self, query: str) -> list[dict]:
         return self._retriever.retrieve(query, top_k=self.top_k)
+
+    def query(self, question: str) -> str:
+        if self.generator is None:
+            raise ValueError("No generator provided. Pass a Generator to RAG.__init__.")
+        chunks = self.retrieve(question)
+        return self.generator.generate(question=question, chunks=chunks)
