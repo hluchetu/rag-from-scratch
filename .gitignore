@@ -5,5 +5,4 @@ __pycache__/
 dist/
 .DS_Store
 *.db
-GOALS.md
-INTERVIEW_QA.md
+docs/

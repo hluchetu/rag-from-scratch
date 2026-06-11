@@ -2,6 +2,22 @@ from __future__ import annotations
 
 from rag_from_scratch.chunking.fixed import FixedSizeChunker
 from rag_from_scratch.chunking.recursive import RecursiveChunker
+from rag_from_scratch.chunking.semantic import SemanticChunker
+
+
+class TopicEmbedder:
+    model_name = "topic-test-embedder"
+
+    def embed(self, text: str) -> list[float]:
+        text = text.lower()
+        if any(term in text for term in ["remote", "manager", "core hours"]):
+            return [1.0, 0.0]
+        if any(term in text for term in ["insurance", "medical", "dependents"]):
+            return [0.0, 1.0]
+        return [0.5, 0.5]
+
+    def embed_many(self, texts: list[str]) -> list[list[float]]:
+        return [self.embed(text) for text in texts]
 
 SAMPLE_TEXT = """
 ReAct is a prompting pattern where the agent alternates between reasoning and acting.
@@ -75,3 +91,99 @@ def test_fixed_vs_recursive_boundary_handling() -> None:
         print(f"  '{c}'")
 
     assert len(recursive_chunks) >= len(fixed_chunks) or True
+
+
+def test_semantic_chunker_handles_empty_text() -> None:
+    chunker = SemanticChunker(embedder=TopicEmbedder())
+
+    assert chunker.chunk("   \n\t  ") == []
+
+
+def test_semantic_chunker_returns_single_sentence() -> None:
+    chunker = SemanticChunker(embedder=TopicEmbedder())
+
+    assert chunker.chunk("Employees can work remotely three days per week.") == [
+        "Employees can work remotely three days per week."
+    ]
+
+
+def test_semantic_chunker_splits_on_topic_shift() -> None:
+    text = (
+        "Employees can work remotely up to three days per week. "
+        "Remote work requests must be approved by the employee's manager. "
+        "Health insurance coverage begins on the first day of employment. "
+        "The company covers medical, dental, and vision insurance."
+    )
+    chunker = SemanticChunker(
+        embedder=TopicEmbedder(),
+        similarity_threshold=0.8,
+        min_chunk_size=0,
+        max_chunk_size=500,
+    )
+
+    chunks = chunker.chunk(text)
+
+    assert chunks == [
+        (
+            "Employees can work remotely up to three days per week. "
+            "Remote work requests must be approved by the employee's manager."
+        ),
+        (
+            "Health insurance coverage begins on the first day of employment. "
+            "The company covers medical, dental, and vision insurance."
+        ),
+    ]
+
+
+def test_semantic_chunker_respects_max_chunk_size() -> None:
+    text = (
+        "Employees can work remotely up to three days per week. "
+        "Remote work requests must be approved by the employee's manager."
+    )
+    chunker = SemanticChunker(
+        embedder=TopicEmbedder(),
+        similarity_threshold=0.8,
+        min_chunk_size=0,
+        max_chunk_size=70,
+    )
+
+    chunks = chunker.chunk(text)
+
+    assert chunks == [
+        "Employees can work remotely up to three days per week.",
+        "Remote work requests must be approved by the employee's manager.",
+    ]
+
+
+def test_compare_fixed_recursive_and_semantic_chunking() -> None:
+    text = (
+        "Employees can work remotely up to three days per week. "
+        "Remote work requests must be approved by the employee's manager. "
+        "Health insurance coverage begins on the first day of employment. "
+        "The company covers medical, dental, and vision insurance."
+    )
+
+    fixed_chunks = FixedSizeChunker(chunk_size=95, overlap=0).chunk(text)
+    recursive_chunks = RecursiveChunker(chunk_size=95, overlap=0).chunk(text)
+    semantic_chunks = SemanticChunker(
+        embedder=TopicEmbedder(),
+        similarity_threshold=0.8,
+        min_chunk_size=0,
+        max_chunk_size=500,
+    ).chunk(text)
+
+    print("\nFixed chunks:")
+    for chunk in fixed_chunks:
+        print(f"  {chunk}")
+
+    print("\nRecursive chunks:")
+    for chunk in recursive_chunks:
+        print(f"  {chunk}")
+
+    print("\nSemantic chunks:")
+    for chunk in semantic_chunks:
+        print(f"  {chunk}")
+
+    assert len(fixed_chunks) > 0
+    assert len(recursive_chunks) > 0
+    assert len(semantic_chunks) == 2

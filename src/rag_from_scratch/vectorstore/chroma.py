@@ -47,7 +47,7 @@ class ChromaStore:
         chunks = []
         for i, doc in enumerate(results["documents"][0]):
             chunks.append({
-                "content": doc,
+                "document": doc,
                 "metadata": results["metadatas"][0][i],
                 "score": round(1 - results["distances"][0][i], 4),
             })

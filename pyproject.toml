@@ -2,16 +2,20 @@
 name = "rag-from-scratch"
 version = "0.1.0"
 description = "RAG built from scratch — naive, advanced, and agentic patterns"
-readme = "README.md"
+readme = "docs/README.md"
 authors = [
     { name = "luchetu", email = "humluchetu@gmail.com" }
 ]
 requires-python = ">=3.12"
 dependencies = [
+    "anthropic>=0.109.1",
     "chromadb>=1.5.9",
+    "openai>=2.41.1",
     "pydantic>=2.0.0",
     "pydantic-settings>=2.0.0",
+    "rank-bm25>=0.2.2",
     "sentence-transformers>=5.5.1",
+    "spacy>=3.8.0",
 ]
 
 [build-system]
